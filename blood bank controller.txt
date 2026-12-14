@@ -1,0 +1,212 @@
+; ===== Blood Bank Allocation Controller (with input validation) =====
+        jump  Init
+t0:     .data 2 2
+t1:     .data 2 0
+t2:     .data 2 5
+t3:     .data 2 1
+t4:     .data 2 9
+t5:     .data 2 3
+t6:     .data 2 4
+t7:     .data 2 0
+zero:   .data 2 0
+one:    .data 2 1
+two:    .data 2 2
+eight:  .data 2 8
+tbase:  .data 2 2
+c3:     .data 2 3
+c4:     .data 2 4
+c5:     .data 2 5
+c9:     .data 2 9
+cN:     .data 2 78
+cO:     .data 2 79
+cB:     .data 2 66
+cL:     .data 2 76
+cD:     .data 2 68
+cE:     .data 2 69         ; 'E'  (new)
+cR:     .data 2 82         ; 'R'  (new)
+pcode:  .data 2 0
+rcode:  .data 2 0
+rqty:   .data 2 0
+cnt:    .data 2 0
+bstock: .data 2 0
+bcode:  .data 2 0
+bptr:   .data 2 0
+
+; ---- load the saved stock from stock.txt ----
+Init:   rdf
+        store t0
+        rdf
+        store t1
+        rdf
+        store t2
+        rdf
+        store t3
+        rdf
+        store t4
+        rdf
+        store t5
+        rdf
+        store t6
+        rdf
+        store t7
+
+Start:  read             ; patient code 0-7, 8 = add stock, -1 = finish
+        store pcode
+        add   one        ; pcode + 1
+        jumpz Done       ; result 0 means input was exactly -1 = finish
+        load  pcode
+        jumpn BadCode    ; any other negative number = invalid
+        subtract eight
+        jumpz Restock    ; 8 = add received blood to the stock
+        jumpn Valid      ; pcode - 8 < 0  -> pcode is 0..7
+        jump  BadCode    ; pcode > 8      -> invalid code
+
+Valid:  load  pcode
+        out   PATIENT    ; put it on the input port
+        in    PATIENT    ; processor reads it from the port
+        tor2             ; R2 = patient
+        write            ; OUTPUT 1: patient code
+        load  zero
+        store bstock
+        store bcode
+        store bptr
+        tor3             ; R3 = donor code = 0
+        load  tbase
+        tor1             ; R1 = address of table entry 0
+
+Loop:   fromr3
+        push
+        call  Check
+        pop
+        tor3
+        fromr1
+        add   two
+        tor1
+        fromr3
+        add   one
+        tor3
+        subtract eight
+        jumpn Loop
+
+        load  bptr
+        jumpz NoBlood
+        tor1
+        loadx
+        subtract one
+        storex           ; stock = stock - 1
+        load  bcode
+        out   ALLOC
+        write            ; OUTPUT 2: allocated type code
+        loadi bptr
+        out   REMAIN
+        write            ; OUTPUT 3: units left
+        load  zero
+        out   ALARM
+        write            ; OUTPUT 4: alarm 0 = blood allocated
+        jump  Start      ; ask for the next patient
+
+NoBlood: load zero
+        subtract one
+        write            ; OUTPUT 2: -1 = nothing allocated
+        load  zero
+        write            ; OUTPUT 3: 0 units
+        load  one
+        out   ALARM
+        write            ; OUTPUT 4: alarm 1 = SHORTAGE
+        load  cN
+        putc
+        load  cO
+        putc
+        load  cB
+        putc
+        load  cL
+        putc
+        load  cO
+        putc
+        load  cO
+        putc
+        load  cD
+        putc
+        jump  Start      ; ask for the next patient
+
+; ---- invalid input: print -2 and ERROR, change nothing ----
+BadCode: load zero
+        subtract two
+        write            ; OUTPUT: -2 = invalid code
+        load  cE
+        putc
+        load  cR
+        putc
+        load  cR
+        putc
+        load  cO
+        putc
+        load  cR
+        putc
+        jump  Start      ; ask again  (use "jump Done" here to save and stop instead)
+
+; ---- add received blood to the stock ----
+Restock: read            ; blood type code received (0-7)
+        store rcode
+        read             ; number of units received
+        store rqty
+        load  rcode
+        jumpn BadCode    ; negative type = invalid
+        subtract eight
+        jumpn TypeOk     ; rcode - 8 < 0 -> 0..7 is fine
+        jump  BadCode    ; rcode >= 8 = invalid
+TypeOk: load  rqty
+        jumpn BadCode    ; negative quantity = invalid
+        load  tbase
+        tor1             ; R1 = address of table entry 0
+        load  rcode
+        store cnt
+RL:     load  cnt
+        jumpz RD
+        subtract one
+        store cnt
+        fromr1
+        add   two
+        tor1
+        jump  RL
+RD:     load  rcode
+        write            ; OUTPUT: blood type code
+        loadx            ; ACC = current stock of that type
+        add   rqty
+        storex           ; stock = stock + units received
+        write            ; OUTPUT: new stock
+        jump  Start
+
+; ---- save the stock back to stock.txt ----
+Done:   load  t0
+        wrf
+        load  t1
+        wrf
+        load  t2
+        wrf
+        load  t3
+        wrf
+        load  t4
+        wrf
+        load  t5
+        wrf
+        load  t6
+        wrf
+        load  t7
+        wrf
+        stop
+
+Check:  fromr3
+        compat
+        jz    Good
+        ret
+Good:   loadx
+        cmp   bstock
+        jz    Skip
+        jc    Skip
+        store bstock
+        fromr3
+        store bcode
+        fromr1
+        store bptr
+Skip:   ret
