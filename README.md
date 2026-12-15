@@ -4,7 +4,7 @@ A custom 16-bit CPU architecture and assembly-level inventory management system 
 
 ---
 
-##  Table of Contents
+##   Table of Contents
 - [Project Overview](#-project-overview)
 - [System Architecture](#-system-architecture)
   - [Hardware Specifications](#hardware-specifications)
@@ -20,7 +20,7 @@ A custom 16-bit CPU architecture and assembly-level inventory management system 
 
 ---
 
-##  Project Overview
+##   Project Overview
 
 The **Blood Bank Allocation Controller** simulates an embedded medical inventory controller. Upon startup, it reads existing blood unit quantities from an external storage file (`stock.txt`), processes real-time patient requests or restock operations via console input, evaluates donor compatibility using a dedicated hardware instruction (`compat`), and writes updated inventory levels back to disk upon termination.
 
@@ -32,7 +32,7 @@ The **Blood Bank Allocation Controller** simulates an embedded medical inventory
 
 ---
 
-##  System Architecture
+##   System Architecture
 
 ### Hardware Specifications
 * **Word Size:** 16-bit
